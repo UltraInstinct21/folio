@@ -3,6 +3,7 @@
 // import view.js registers the <foliate-view> custom element
 import { makeBook } from './vendor/foliate-js/view.js'
 import { Overlayer } from './vendor/foliate-js/overlayer.js'
+import { pageTurnDirection } from './page-turn.js'
 // pre-load every module the epub loader imports dynamically, so the
 // dynamic `import()` calls resolve from the module cache and never
 // hit a fetch during open (quirks in dev-protocol responses)
@@ -391,16 +392,22 @@ function onRelocate ({ detail }) {
 
 // page-turn clicks inside the rendered document
 function docClick (e) {
-  if (!els.hlbar.hidden || e.detail > 1 || e.altKey) return
+  if (e.defaultPrevented || !els.hlbar.hidden || e.detail > 1 || e.altKey) return
+  if (e.target?.closest?.('a[href]')) return
   // never page-turn on click that is part of text selection
   const sel = e.currentTarget?.defaultView?.getSelection?.()
   if (sel && !sel.isCollapsed) return
-  const w = e.currentTarget?.documentElement?.clientWidth
-      ?? e.view?.innerWidth ?? window.innerWidth
-  if (!w) return
-  const x = e.clientX / w
-  if (x < 0.15) view?.prev()
-  else if (x > 0.85) view?.next()
+  const frame = e.currentTarget?.defaultView?.frameElement
+  const dir = pageTurnDirection({
+    clientX: e.clientX,
+    frameRect: frame?.getBoundingClientRect(),
+    frameOffsetWidth: frame?.offsetWidth,
+    containerRect: els.rdBody.getBoundingClientRect(),
+    fallbackWidth: e.currentTarget?.documentElement?.clientWidth
+      ?? e.view?.innerWidth ?? window.innerWidth,
+  })
+  if (dir === 'prev') view?.prev()
+  else if (dir === 'next') view?.next()
 }
 
 // ------------------------------------------------------- highlight tools
